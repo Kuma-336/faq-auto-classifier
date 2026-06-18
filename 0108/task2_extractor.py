@@ -22,7 +22,7 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+MODEL = os.getenv("OPENAI_MODEL", "deepseek-chat")
 
 # ---------------------------------------------------------------------------
 # Schema 设计思路（客服主管周报视角）
@@ -176,13 +176,15 @@ def _mock_extract(conv: dict) -> dict:
         # 取消订单：含"取消"但无退款/退货意图
         if "取消" in u and not any(w in u for w in ["退款", "退货", "退的"]):
             return "订单操作"
-        if any(w in u for w in ["退款", "退货", "换货", "换新", "换尺码", "补发", "退的"]):
+        if any(w in u for w in ["退款", "退货", "换货", "换新", "换尺码", "补发", "退的",
+                                 "坏的", "碎的", "破的", "故障", "质量问题"]):
             return "退款退货"
         if any(w in u for w in ["快递", "物流", "配送", "签收", "快递柜", "改址", "包裹", "搬家"]):
             return "物流配送"
         if any(w in u for w in ["建议", "加个功能", "能不能加", "加功能"]):
             return "投诉建议"
-        if any(w in u for w in ["颜色", "型号", "规格", "成分", "能带", "补货", "库存", "哪个好", "推荐"]):
+        if any(w in u for w in ["颜色", "型号", "规格", "成分", "能带", "补货", "库存", "哪个好",
+                                 "推荐", "黑色", "白色", "什么颜色"]):
             return "商品咨询"
         return "其他"
 
@@ -244,7 +246,7 @@ def _mock_extract(conv: dict) -> dict:
         if any(w in agent_text for w in ["改址申请", "申请已提交", "提交改址"]) or \
            ("申请" in agent_text and "提交" in agent_text):
             return "提交申请"
-        if "记录" in agent_text and ("建议" in agent_text or "反馈" in agent_text):
+        if any(w in agent_text for w in ["记录下来", "记录您的", "记录了您"]):
             return "记录反馈"
         return "信息答复"
 
@@ -519,7 +521,8 @@ def main() -> None:
         logger.error("openai package not installed. Run: pip install openai")
         return
 
-    client = OpenAI(api_key=api_key)
+    base_url = os.getenv("OPENAI_BASE_URL", "https://api.deepseek.com")
+    client = OpenAI(api_key=api_key, base_url=base_url)
     results = batch_extract(conversations, output_path, client)
     print_summary(results)
     logger.info("Done. Results saved to %s", output_path)
